@@ -1,0 +1,10 @@
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Python local artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
