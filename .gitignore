@@ -8,3 +8,10 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+
+# Runtime and test artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+*.db
+runtime/

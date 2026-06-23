@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlowCode · Coding Agent MVP</title>
+  <meta name="description" content="观察 Coding Agent 分析、编写并测试两数之和解法。">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="FlowCode 首页"><span class="brand-mark">F</span>FlowCode</a>
+    <div class="header-meta"><span class="live-dot"></span>本地 MVP <span class="divider"></span>最长 120 秒</div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">CODING AGENT · FIRST RUN</p>
+        <h1>把一道题，交给<br><em>会验证的</em> Agent。</h1>
+        <p class="hero-lead">它不只给答案。它会理解任务、生成代码、运行边界测试，并把每一步及时反馈给你。</p>
+      </div>
+      <div class="hero-orbit" aria-hidden="true">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="core"><span>01</span><b>Two<br>Sum</b></div>
+        <span class="orbit-label label-a">ANALYZE</span><span class="orbit-label label-b">BUILD</span><span class="orbit-label label-c">VERIFY</span>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <aside class="setup-panel panel">
+        <div class="section-kicker">01 / CONFIGURE</div>
+        <h2>两数之和</h2>
+        <p class="muted">Python · DeepSeek V4 Flash · 预计 30–60 秒</p>
+
+        <form id="job-form">
+          <label class="field-label" for="requirements">补充要求 <span id="char-count">0 / 200</span></label>
+          <textarea id="requirements" maxlength="200" rows="4" placeholder="例如：变量命名清晰，并解释为什么使用哈希表。"></textarea>
+
+          <label class="field-label" for="custom-tests">自定义测试 <span>可选 JSON</span></label>
+          <textarea id="custom-tests" rows="6" spellcheck="false" placeholder='[{"nums":[2,7,11,15],"target":9,"expected":[0,1]}]'></textarea>
+          <p class="field-help">最多 5 组；expected 可省略，系统会自动判断。</p>
+
+          <label class="toggle-row">
+            <input id="complexity" type="checkbox" checked>
+            <span class="toggle"></span><span>输出复杂度分析</span>
+          </label>
+
+          <button id="run-button" class="primary-button" type="submit"><span>启动 Agent</span><b>→</b></button>
+          <p id="form-error" class="form-error" role="alert"></p>
+        </form>
+      </aside>
+
+      <section class="run-panel panel">
+        <div class="run-header">
+          <div><div class="section-kicker">02 / LIVE TRACE</div><h2>执行轨迹</h2></div>
+          <div class="timer"><strong id="elapsed">00:00</strong><span id="remaining">剩余 02:00</span></div>
+        </div>
+
+        <div id="empty-state" class="empty-state">
+          <div class="empty-glyph"><span>›_</span></div>
+          <h3>等待你的第一个任务</h3>
+          <p>启动后，这里会实时出现 Agent 的工作轨迹。</p>
+        </div>
+
+        <div id="trace-content" class="trace-content hidden">
+          <div id="status-banner" class="status-banner"><span class="spinner"></span><div><b id="status-title">任务已排队</b><small id="status-message">正在准备执行环境</small></div></div>
+          <ol id="timeline" class="timeline"></ol>
+        </div>
+      </section>
+    </section>
+
+    <section id="result-section" class="results hidden">
+      <div class="results-heading"><div><div class="section-kicker">03 / DELIVERY</div><h2>交付结果</h2></div><button id="rerun-button" class="ghost-button">重新运行 ↻</button></div>
+      <div class="result-grid">
+        <article class="code-card">
+          <div class="card-top"><span>solution.py</span><button id="copy-button">复制代码</button></div>
+          <pre><code id="result-code"></code></pre>
+        </article>
+        <aside class="summary-card">
+          <div class="score-ring"><strong id="test-score">0/0</strong><span>TESTS</span></div>
+          <dl>
+            <div><dt>复杂度</dt><dd id="complexity-result">—</dd></div>
+            <div><dt>Token</dt><dd id="token-result">—</dd></div>
+            <div><dt>总耗时</dt><dd id="time-result">—</dd></div>
+          </dl>
+          <h3>Agent 说明</h3><p id="explanation-result">—</p>
+        </aside>
+      </div>
+      <article class="tests-card"><div class="card-top"><span>测试用例</span><span id="tests-caption"></span></div><div id="test-cases" class="test-cases"></div></article>
+    </section>
+  </main>
+
+  <footer><span>FlowCode MVP · Local only</span><span>API Key stays on the server</span></footer>
+  <script src="/app.js" defer></script>
+</body>
+</html>
