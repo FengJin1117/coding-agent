@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any, AsyncIterator
 
 from app.agent import AgentError, DeepSeekClient
-from app.runner import UnsafeCodeError, run_tests
+from app.runner import UnsafeCodeError, run_tests, validate_html
 from app.schemas import JobCreate, JobEvent, JobPublic
 
 
@@ -17,6 +17,12 @@ STARTER_CODE = """def two_sum(nums: list[int], target: int) -> list[int]:
     # TODO: implement
     return []
 """
+
+EXAMPLE_TITLES = {
+    "two-sum": "两数之和",
+    "snake-game": "贪吃蛇小游戏",
+    "sorting-animation": "排序算法动画",
+}
 
 
 @dataclass
@@ -57,7 +63,12 @@ class JobManager:
     async def create(self, request: JobCreate) -> Job:
         job = Job(id=uuid.uuid4().hex, request=request)
         self.jobs[job.id] = job
-        await self._emit(job, "queued", "任务已进入执行队列", {"queue_position": self.queue.qsize() + 1})
+        await self._emit(
+            job,
+            "queued",
+            f"{EXAMPLE_TITLES[request.example_id]} 已进入执行队列",
+            {"queue_position": self.queue.qsize() + 1, "example_id": request.example_id},
+        )
         await self.queue.put(job.id)
         return job
 
@@ -107,9 +118,9 @@ class JobManager:
                 continue
             self.active_job_id = job_id
             try:
-                await asyncio.wait_for(self._run(job), timeout=120.0)
+                await asyncio.wait_for(self._run(job), timeout=180.0)
             except asyncio.TimeoutError:
-                await self._fail(job, "任务执行超过 120 秒，已强制终止")
+                await self._fail(job, "任务执行超过 180 秒，已强制终止")
             finally:
                 self.active_job_id = None
                 self.queue.task_done()
@@ -117,59 +128,129 @@ class JobManager:
     async def _run(self, job: Job) -> None:
         job.started_at = time.time()
         try:
-            await self._emit(job, "analyzing", "正在解析题目、约束和自定义测试")
+            await self._emit(job, "analyzing", self._analyzing_message(job.request))
             await asyncio.sleep(0)
-            await self._emit(job, "planning", "已制定计划：生成哈希表解法并运行边界测试")
-            await self._emit(job, "editing", "正在调用 DeepSeek 生成受限 Python 函数")
+            await self._emit(job, "planning", self._planning_message(job.request))
+            await self._emit(job, "editing", f"正在调用 {job.request.model} 生成结构化结果")
 
-            model_task = asyncio.create_task(self.agent.generate(job.request))
-            while not model_task.done():
-                try:
-                    output, tokens = await asyncio.wait_for(asyncio.shield(model_task), timeout=3.0)
-                    break
-                except asyncio.TimeoutError:
-                    await self._emit(job, "editing", "模型仍在生成代码，请稍候", {"heartbeat": True})
+            output, tokens = await self._generate_with_heartbeats(job)
+
+            if job.request.example_id == "two-sum":
+                await self._complete_two_sum(job, output.code, output.explanation, output.complexity, tokens)
             else:
-                output, tokens = await model_task
-
-            await self._emit(job, "testing", "代码生成完成，正在进行安全检查和测试")
-            test_result = await asyncio.to_thread(run_tests, output.code, job.request.custom_tests)
-            if test_result.passed != test_result.total:
-                raise RuntimeError(f"测试未全部通过：{test_result.passed}/{test_result.total}")
-
-            diff = "".join(
-                difflib.unified_diff(
-                    STARTER_CODE.splitlines(keepends=True),
-                    output.code.rstrip().splitlines(keepends=True),
-                    fromfile="starter.py",
-                    tofile="solution.py",
-                )
-            )
-            job.result = {
-                "generated_files": [{"path": "solution.py", "content": output.code}],
-                "code": output.code,
-                "diff": diff,
-                "explanation": output.explanation,
-                "complexity": output.complexity,
-                "tests": {
-                    "passed": test_result.passed,
-                    "total": test_result.total,
-                    "cases": test_result.cases,
-                },
-                "token_usage": tokens,
-                "elapsed_seconds": round(time.time() - (job.started_at or time.time()), 2),
-            }
-            job.completed_at = time.time()
-            await self._emit(
-                job,
-                "completed",
-                f"任务完成，{test_result.passed}/{test_result.total} 个测试全部通过",
-                {"passed": test_result.passed, "total": test_result.total},
-            )
+                await self._complete_html(job, output.html or output.code, output.explanation, tokens)
         except (AgentError, UnsafeCodeError, RuntimeError, ValueError) as exc:
             await self._fail(job, str(exc))
         except Exception:
             await self._fail(job, "任务发生未预期错误，请查看服务端日志")
+
+    async def _generate_with_heartbeats(self, job: Job) -> Any:
+        model_task = asyncio.create_task(self.agent.generate(job.request))
+        while not model_task.done():
+            try:
+                return await asyncio.wait_for(asyncio.shield(model_task), timeout=10.0)
+            except asyncio.TimeoutError:
+                await self._emit(job, "editing", "模型仍在生成结果，请稍候", {"heartbeat": True})
+        return await model_task
+
+    async def _complete_two_sum(
+        self,
+        job: Job,
+        code: str,
+        explanation: str,
+        complexity: str,
+        tokens: dict[str, int],
+    ) -> None:
+        if not code.strip():
+            raise ValueError("模型没有返回 Python 代码")
+        await self._emit(job, "testing", "代码生成完成，正在进行安全检查和测试")
+        test_result = await asyncio.to_thread(run_tests, code, job.request.custom_tests)
+        if test_result.passed != test_result.total:
+            raise RuntimeError(f"测试未全部通过：{test_result.passed}/{test_result.total}")
+
+        diff = "".join(
+            difflib.unified_diff(
+                STARTER_CODE.splitlines(keepends=True),
+                code.rstrip().splitlines(keepends=True),
+                fromfile="starter.py",
+                tofile="solution.py",
+            )
+        )
+        elapsed = round(time.time() - (job.started_at or time.time()), 2)
+        job.result = {
+            "artifact_type": "python_solution",
+            "generated_files": [{"path": "solution.py", "content": code}],
+            "code": code,
+            "diff": diff,
+            "explanation": explanation,
+            "complexity": complexity,
+            "tests": {
+                "passed": test_result.passed,
+                "total": test_result.total,
+                "cases": test_result.cases,
+            },
+            "token_usage": tokens,
+            "elapsed_seconds": elapsed,
+        }
+        job.completed_at = time.time()
+        await self._emit(
+            job,
+            "completed",
+            f"任务完成：{test_result.passed}/{test_result.total} 个测试全部通过",
+            {"passed": test_result.passed, "total": test_result.total},
+        )
+
+    async def _complete_html(
+        self,
+        job: Job,
+        html: str,
+        explanation: str,
+        tokens: dict[str, int],
+    ) -> None:
+        if not html.strip():
+            raise ValueError("模型没有返回 HTML")
+        await self._emit(job, "testing", "作品生成完成，正在进行 HTML 安全检查和预览准备")
+        validation = await asyncio.to_thread(validate_html, html)
+        elapsed = round(time.time() - (job.started_at or time.time()), 2)
+        artifact_type = "html_game" if job.request.example_id == "snake-game" else "html_visualization"
+        job.result = {
+            "artifact_type": artifact_type,
+            "generated_files": [{"path": "index.html", "content": html}],
+            "code": html,
+            "preview_html": html,
+            "explanation": explanation,
+            "complexity": "",
+            "tests": {
+                "passed": validation.passed,
+                "total": validation.total,
+                "cases": validation.cases,
+            },
+            "token_usage": tokens,
+            "elapsed_seconds": elapsed,
+        }
+        job.completed_at = time.time()
+        await self._emit(
+            job,
+            "completed",
+            f"任务完成：HTML 安全检查 {validation.passed}/{validation.total} 项通过",
+            {"passed": validation.passed, "total": validation.total},
+        )
+
+    @staticmethod
+    def _analyzing_message(request: JobCreate) -> str:
+        if request.example_id == "two-sum":
+            return "正在解析题目、约束和自定义测试"
+        if request.example_id == "snake-game":
+            return "正在解析小游戏参数、交互要求和沙箱限制"
+        return "正在解析排序算法、数据规模、动画速度和沙箱限制"
+
+    @staticmethod
+    def _planning_message(request: JobCreate) -> str:
+        if request.example_id == "two-sum":
+            return "已制定计划：生成哈希表解法并运行边界测试"
+        if request.example_id == "snake-game":
+            return "已制定计划：生成单文件 HTML 贪吃蛇，并检查按钮、计分、碰撞与安全限制"
+        return "已制定计划：生成单文件 HTML 排序动画，并检查算法切换、计数器与安全限制"
 
     async def _fail(self, job: Job, message: str) -> None:
         job.error = message[:300]

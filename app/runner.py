@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -23,6 +24,13 @@ class TestResult:
     total: int
     cases: list[dict[str, Any]]
     stdout: str = ""
+
+
+@dataclass
+class HtmlValidationResult:
+    passed: int
+    total: int
+    cases: list[dict[str, Any]]
 
 
 BLOCKED_NAMES = {
@@ -172,3 +180,48 @@ print(json.dumps(results, ensure_ascii=False))
         raise RuntimeError("测试执行器无法解析生成代码的输出") from exc
     passed = sum(1 for case in cases if case.get("passed"))
     return TestResult(passed=passed, total=len(cases), cases=cases, stdout=output[:500])
+
+
+BLOCKED_HTML_PATTERNS = {
+    "外链脚本": r"<script\b[^>]*\bsrc\s*=",
+    "外链样式": r"<link\b[^>]*\bhref\s*=",
+    "网络地址": r"https?://|(?:src|href)\s*=\s*['\"]//|['\"]//[A-Za-z0-9]",
+    "fetch 网络请求": r"\bfetch\s*\(",
+    "XMLHttpRequest": r"\bXMLHttpRequest\b",
+    "WebSocket": r"\bWebSocket\b",
+    "eval": r"\beval\s*\(",
+    "Function 构造器": r"\b(?:new\s+)?Function\s*\(",
+    "动态 import": r"\bimport\s*\(",
+    "localStorage": r"\blocalStorage\b",
+    "sessionStorage": r"\bsessionStorage\b",
+    "document.cookie": r"\bdocument\s*\.\s*cookie\b",
+    "sendBeacon": r"\bsendBeacon\b",
+    "iframe": r"<iframe\b",
+    "object/embed": r"<(?:object|embed)\b",
+    "form": r"<form\b",
+    "base": r"<base\b",
+}
+
+
+def validate_html(html: str) -> HtmlValidationResult:
+    text = html.strip()
+    if len(text) < 200:
+        raise UnsafeCodeError("生成的 HTML 太短，无法作为可演示作品")
+    if len(text) > 30_000:
+        raise UnsafeCodeError("生成的 HTML 超过 30000 字符限制")
+    if not re.search(r"<!doctype html|<html\b", text, re.IGNORECASE):
+        raise UnsafeCodeError("生成结果必须是完整的单文件 HTML")
+    if not re.search(r"<script\b", text, re.IGNORECASE):
+        raise UnsafeCodeError("视觉化案例必须包含内联 JavaScript 交互")
+
+    cases: list[dict[str, Any]] = []
+    for name, pattern in BLOCKED_HTML_PATTERNS.items():
+        flags = 0 if name == "Function 构造器" else re.IGNORECASE
+        matched = re.search(pattern, text, flags) is not None
+        cases.append({"name": name, "passed": not matched})
+        if matched:
+            raise UnsafeCodeError(f"HTML 安全检查失败：禁止使用{name}")
+
+    cases.append({"name": "完整 HTML", "passed": True})
+    cases.append({"name": "内联交互脚本", "passed": True})
+    return HtmlValidationResult(passed=len(cases), total=len(cases), cases=cases)

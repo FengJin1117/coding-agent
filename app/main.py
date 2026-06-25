@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.agent import DeepSeekClient
 from app.jobs import JobManager
-from app.schemas import JobCreate, JobPublic
+from app.schemas import DEFAULT_MODEL, JobCreate, JobPublic
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,8 +30,8 @@ def create_app(agent: DeepSeekClient | None = None) -> FastAPI:
         await manager.stop()
 
     application = FastAPI(
-        title="Coding Agent MVP",
-        version="0.1.0",
+        title="Coding Agent Demo",
+        version="0.2.0",
         lifespan=lifespan,
     )
     application.state.jobs = manager
@@ -45,14 +45,94 @@ def create_app(agent: DeepSeekClient | None = None) -> FastAPI:
         return [
             {
                 "id": "two-sum",
-                "title": "LeetCode · 两数之和",
-                "description": "使用哈希表寻找两个不同下标，使对应数字之和等于目标值。",
+                "title": "LeetCode 两数之和",
+                "kind": "代码题",
+                "description": "生成 Python 哈希表解法，自动运行公开、边界和自定义测试。",
                 "language": "Python",
                 "estimated_seconds": "30–60",
-                "model": "deepseek-v4-flash",
-                "max_custom_tests": 5,
-                "max_extra_requirements": 200,
-            }
+                "model": DEFAULT_MODEL,
+                "artifact_type": "python_solution",
+                "config": {
+                    "custom_tests": True,
+                    "include_complexity": True,
+                    "max_custom_tests": 5,
+                    "max_extra_requirements": 200,
+                },
+            },
+            {
+                "id": "snake-game",
+                "title": "贪吃蛇小游戏",
+                "kind": "小游戏",
+                "description": "生成可直接游玩的单文件 HTML 小游戏，包含开始、暂停、重开、计分和碰撞。",
+                "language": "HTML/CSS/JS",
+                "estimated_seconds": "60–180",
+                "model": DEFAULT_MODEL,
+                "artifact_type": "html_game",
+                "config": {
+                    "difficulty": ["easy", "normal", "hard"],
+                    "speed": ["slow", "normal", "fast"],
+                    "theme": ["green", "neon", "retro"],
+                    "board_size": ["small", "medium", "large"],
+                    "max_extra_requirements": 200,
+                },
+            },
+            {
+                "id": "sorting-animation",
+                "title": "排序算法动画",
+                "kind": "可视化",
+                "description": "生成可交互的排序柱状动画，支持切换算法、调速和查看比较/交换次数。",
+                "language": "HTML/CSS/JS",
+                "estimated_seconds": "60–180",
+                "model": DEFAULT_MODEL,
+                "artifact_type": "html_visualization",
+                "config": {
+                    "algorithm": ["bubble", "selection", "insertion"],
+                    "item_count": [10, 20, 30],
+                    "animation_speed": ["slow", "normal", "fast"],
+                    "palette": ["blue", "purple", "sunset"],
+                    "max_extra_requirements": 200,
+                },
+            },
+        ]
+
+    @application.get("/api/models")
+    async def models() -> list[dict[str, object]]:
+        return [
+            {
+                "id": "deepseek-v4-pro",
+                "label": "DeepSeek V4 Pro",
+                "vendor": "DeepSeek",
+                "logo": "DS",
+                "default": True,
+            },
+            {
+                "id": "deepseek-v4-flash",
+                "label": "DeepSeek V4 Flash",
+                "vendor": "DeepSeek",
+                "logo": "DS",
+                "default": False,
+            },
+            {
+                "id": "qwen3.7-plus",
+                "label": "Qwen 3.7 Plus",
+                "vendor": "通义千问",
+                "logo": "QW",
+                "default": False,
+            },
+            {
+                "id": "glm-5.2",
+                "label": "GLM 5.2",
+                "vendor": "智谱 GLM",
+                "logo": "GLM",
+                "default": False,
+            },
+            {
+                "id": "MiniMax/MiniMax-M3",
+                "label": "MiniMax M3",
+                "vendor": "MiniMax",
+                "logo": "MM",
+                "default": False,
+            },
         ]
 
     @application.post("/api/jobs", status_code=202)

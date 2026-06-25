@@ -3,64 +3,76 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FlowCode · Coding Agent MVP</title>
-  <meta name="description" content="观察 Coding Agent 分析、编写并测试两数之和解法。">
+  <title>FlowCode · Coding Agent Demo</title>
+  <meta name="description" content="体验 Coding Agent 生成代码、小游戏和算法可视化，并实时观察执行轨迹。">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="site-header">
     <a class="brand" href="#top" aria-label="FlowCode 首页"><span class="brand-mark">F</span>FlowCode</a>
-    <div class="header-meta"><span class="live-dot"></span>本地 MVP <span class="divider"></span>最长 120 秒</div>
+    <nav class="top-nav" aria-label="页面导航">
+      <a href="#examples">案例选择</a>
+      <a href="#workspace">执行轨迹</a>
+      <a href="#result-section">结果预览</a>
+    </nav>
+    <div class="header-meta"><span class="live-dot"></span>本地 Demo <span class="divider"></span>最长 180 秒</div>
   </header>
 
   <main id="top">
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow">CODING AGENT · FIRST RUN</p>
-        <h1>把一道题，交给<br><em>会验证的</em> Agent。</h1>
-        <p class="hero-lead">它不只给答案。它会理解任务、生成代码、运行边界测试，并把每一步及时反馈给你。</p>
+        <p class="eyebrow">CODING AGENT · THREE DEMOS</p>
+        <h1>不只是解题。<br><em>也能做出能玩的东西。</em></h1>
+        <p class="hero-lead">选择一个预置案例，Agent 会分析需求、生成代码、做安全检查或自动测试，并通过 SSE 把每个阶段实时反馈给你。</p>
       </div>
       <div class="hero-orbit" aria-hidden="true">
         <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
-        <div class="core"><span>01</span><b>Two<br>Sum</b></div>
-        <span class="orbit-label label-a">ANALYZE</span><span class="orbit-label label-b">BUILD</span><span class="orbit-label label-c">VERIFY</span>
+        <div class="core"><span>03</span><b>Live<br>Demos</b></div>
+        <span class="orbit-label label-a">CODE</span><span class="orbit-label label-b">GAME</span><span class="orbit-label label-c">VISUAL</span>
       </div>
     </section>
 
-    <section class="workspace">
+    <section id="examples" class="examples-section">
+      <div class="section-heading">
+        <div>
+          <div class="section-kicker">01 / CHOOSE A DEMO</div>
+          <h2>先选一个你想看的能力</h2>
+        </div>
+        <p>三个入口同等重要：算法题验证、小游戏生成、可视化动画。</p>
+      </div>
+      <div id="example-cards" class="example-cards" aria-live="polite"></div>
+    </section>
+
+    <section id="workspace" class="workspace">
       <aside class="setup-panel panel">
-        <div class="section-kicker">01 / CONFIGURE</div>
-        <h2>两数之和</h2>
-        <p class="muted">Python · DeepSeek V4 Flash · 预计 30–60 秒</p>
+        <div class="section-kicker">02 / CONFIGURE</div>
+        <h2 id="selected-title">选择案例</h2>
+        <p id="selected-description" class="muted">点击上方卡片后，这里会出现对应参数。</p>
 
         <form id="job-form">
+          <div id="dynamic-fields"></div>
+
+          <label class="field-label" for="model-options">模型选择 <span>默认 DeepSeek V4 Pro</span></label>
+          <div id="model-options" class="model-options" aria-label="模型选择"></div>
+
           <label class="field-label" for="requirements">补充要求 <span id="char-count">0 / 200</span></label>
-          <textarea id="requirements" maxlength="200" rows="4" placeholder="例如：变量命名清晰，并解释为什么使用哈希表。"></textarea>
+          <textarea id="requirements" maxlength="200" rows="4" placeholder="可选：比如希望界面更清爽、按钮更明显、解释更适合课堂展示。"></textarea>
 
-          <label class="field-label" for="custom-tests">自定义测试 <span>可选 JSON</span></label>
-          <textarea id="custom-tests" rows="6" spellcheck="false" placeholder='[{"nums":[2,7,11,15],"target":9,"expected":[0,1]}]'></textarea>
-          <p class="field-help">最多 5 组；expected 可省略，系统会自动判断。</p>
-
-          <label class="toggle-row">
-            <input id="complexity" type="checkbox" checked>
-            <span class="toggle"></span><span>输出复杂度分析</span>
-          </label>
-
-          <button id="run-button" class="primary-button" type="submit"><span>启动 Agent</span><b>→</b></button>
+          <button id="run-button" class="primary-button" type="submit" disabled><span>启动 Agent</span><b>→</b></button>
           <p id="form-error" class="form-error" role="alert"></p>
         </form>
       </aside>
 
       <section class="run-panel panel">
         <div class="run-header">
-          <div><div class="section-kicker">02 / LIVE TRACE</div><h2>执行轨迹</h2></div>
-          <div class="timer"><strong id="elapsed">00:00</strong><span id="remaining">剩余 02:00</span></div>
+          <div><div class="section-kicker">03 / LIVE TRACE</div><h2>执行轨迹</h2></div>
+          <div class="timer"><strong id="elapsed">00:00</strong><span id="remaining">剩余 03:00</span></div>
         </div>
 
         <div id="empty-state" class="empty-state">
-          <div class="empty-glyph"><span>›_</span></div>
-          <h3>等待你的第一个任务</h3>
-          <p>启动后，这里会实时出现 Agent 的工作轨迹。</p>
+          <div class="empty-glyph"><span>·_·</span></div>
+          <h3>等待你的下一次启动</h3>
+          <p>开始后，这里会显示 queued、analyzing、planning、editing、testing 和最终状态。</p>
         </div>
 
         <div id="trace-content" class="trace-content hidden">
@@ -71,10 +83,14 @@
     </section>
 
     <section id="result-section" class="results hidden">
-      <div class="results-heading"><div><div class="section-kicker">03 / DELIVERY</div><h2>交付结果</h2></div><button id="rerun-button" class="ghost-button">重新运行 ↻</button></div>
-      <div class="result-grid">
+      <div class="results-heading">
+        <div><div class="section-kicker">04 / DELIVERY</div><h2>交付结果</h2></div>
+        <button id="rerun-button" class="ghost-button">调整参数再运行 →</button>
+      </div>
+
+      <div id="python-result" class="result-grid hidden">
         <article class="code-card">
-          <div class="card-top"><span>solution.py</span><button id="copy-button">复制代码</button></div>
+          <div class="card-top"><span>solution.py</span><button class="copy-button" data-copy-target="result-code">复制代码</button></div>
           <pre><code id="result-code"></code></pre>
         </article>
         <aside class="summary-card">
@@ -87,11 +103,36 @@
           <h3>Agent 说明</h3><p id="explanation-result">—</p>
         </aside>
       </div>
-      <article class="tests-card"><div class="card-top"><span>测试用例</span><span id="tests-caption"></span></div><div id="test-cases" class="test-cases"></div></article>
+
+      <div id="html-result" class="result-grid visual-result hidden">
+        <article class="preview-card">
+          <div class="card-top"><span id="preview-title">preview.html</span><span>Sandbox iframe</span></div>
+          <iframe id="preview-frame" title="生成作品预览" sandbox="allow-scripts"></iframe>
+        </article>
+        <aside class="summary-card">
+          <div class="score-ring"><strong id="html-score">0/0</strong><span>CHECKS</span></div>
+          <dl>
+            <div><dt>Token</dt><dd id="html-token-result">—</dd></div>
+            <div><dt>总耗时</dt><dd id="html-time-result">—</dd></div>
+            <div><dt>产物</dt><dd id="artifact-result">—</dd></div>
+          </dl>
+          <h3>Agent 说明</h3><p id="html-explanation-result">—</p>
+        </aside>
+      </div>
+
+      <article id="html-code-card" class="code-card hidden">
+        <div class="card-top"><span>index.html</span><button class="copy-button" data-copy-target="html-code">复制 HTML</button></div>
+        <pre><code id="html-code"></code></pre>
+      </article>
+
+      <article class="tests-card">
+        <div class="card-top"><span id="checks-title">测试 / 检查</span><span id="tests-caption"></span></div>
+        <div id="test-cases" class="test-cases"></div>
+      </article>
     </section>
   </main>
 
-  <footer><span>FlowCode MVP · Local only</span><span>API Key stays on the server</span></footer>
+  <footer><span>FlowCode Demo · Local only</span><span>API Key stays on the server</span></footer>
   <script src="/app.js" defer></script>
 </body>
 </html>
